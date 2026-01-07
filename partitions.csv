@@ -1,0 +1,15 @@
+# ant-nexus-fwmgr Partition Table
+# Target: ESP32-S3, 8MB Flash
+#
+# Note: Sizes are initial estimates - finalize after first build
+# Run 'idf.py size' to determine actual factory partition size needed
+#
+# Name,     Type, SubType,  Offset,    Size,     Flags
+nvs,        data, nvs,      0x9000,    0x6000,
+phy_init,   data, phy,      0xf000,    0x1000,
+factory,    app,  factory,  0x10000,   0x50000,
+ota_0,      app,  ota_0,    0x60000,   0x170000,
+ota_1,      app,  ota_1,    0x1D0000,  0x170000,
+ota_data,   data, ota,      0x340000,  0x2000,
+staging,    data, spiffs,   0x342000,  0x170000,
+storage,    data, spiffs,   0x4B2000,  0x34E000,

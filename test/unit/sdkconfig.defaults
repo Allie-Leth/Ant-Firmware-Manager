@@ -1,0 +1,23 @@
+# Unit Test sdkconfig.defaults
+# Target: Linux for host-based testing
+
+# Target Linux
+CONFIG_IDF_TARGET="linux"
+
+# Use mock HAL for testing
+CONFIG_HAL_PLATFORM_MOCK=y
+
+# Enable Unity test framework
+CONFIG_UNITY_ENABLE_FLOAT=y
+CONFIG_UNITY_ENABLE_DOUBLE=y
+
+# Firmware Manager Configuration
+CONFIG_FWMGR_WATCHDOG_TIMEOUT_SEC=30
+CONFIG_FWMGR_MAX_ROLLBACK_COUNT=3
+CONFIG_FWMGR_CHUNK_SIZE=4096
+
+# HAL Configuration
+CONFIG_HAL_STAGING_PARTITION_LABEL="staging"
+
+# Logging
+CONFIG_LOG_DEFAULT_LEVEL_DEBUG=y

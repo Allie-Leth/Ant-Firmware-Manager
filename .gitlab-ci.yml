@@ -1,0 +1,163 @@
+# ant-nexus-fwmgr GitLab CI/CD
+# Builds firmware and runs tests using official ESP-IDF Docker image
+#
+# Caching strategy:
+#   - ESP-IDF managed components cached in CI_PROJECT_DIR
+#   - Build directory cached between jobs
+#   - Docker layer caching via GitLab Container Registry
+
+stages:
+  - test
+  - build
+  - analyze
+
+variables:
+  IDF_TARGET: esp32s3
+  GIT_SUBMODULE_STRATEGY: recursive
+  # Cache ESP-IDF managed components
+  IDF_TOOLS_PATH: ${CI_PROJECT_DIR}/.espressif
+  # Reduce ccache size for CI
+  CCACHE_MAXSIZE: "200M"
+
+default:
+  image: espressif/idf:v5.4.1
+  before_script:
+    - . $IDF_PATH/export.sh
+
+# Global cache for ESP-IDF tools and build artifacts
+cache: &global_cache
+  key: ${CI_COMMIT_REF_SLUG}-idf
+  paths:
+    - .espressif/
+    - build/
+  policy: pull-push
+
+# ------------------------------------------------------------------------------
+# Unit Tests (runs on every push)
+# ------------------------------------------------------------------------------
+unit-tests:
+  stage: test
+  cache:
+    <<: *global_cache
+    key: ${CI_COMMIT_REF_SLUG}-test
+    paths:
+      - .espressif/
+      - test/unit/build/
+  script:
+    - cd test/unit
+    - idf.py build
+    - ./build/fwmgr_unit_tests.elf
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "dev"
+    - if: $CI_COMMIT_BRANCH == "main"
+
+# ------------------------------------------------------------------------------
+# Build Firmware
+# ------------------------------------------------------------------------------
+build:
+  stage: build
+  cache:
+    <<: *global_cache
+  script:
+    - idf.py set-target $IDF_TARGET
+    - idf.py build
+    - idf.py size
+  artifacts:
+    paths:
+      - build/ant-nexus-fwmgr.bin
+      - build/bootloader/bootloader.bin
+      - build/partition_table/partition-table.bin
+      - build/flasher_args.json
+    expire_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "dev"
+    - if: $CI_COMMIT_BRANCH == "main"
+
+# ------------------------------------------------------------------------------
+# Size Analysis (check firmware fits in partition)
+# ------------------------------------------------------------------------------
+size-analysis:
+  stage: analyze
+  cache:
+    <<: *global_cache
+    policy: pull  # Don't update cache, just use build job's cache
+  needs:
+    - build
+  script:
+    - idf.py size > size-report.txt
+    - idf.py size-components >> size-report.txt
+    - cat size-report.txt
+    # Fail if firmware exceeds factory partition (256KB = 262144 bytes)
+    - |
+      APP_SIZE=$(idf.py size 2>/dev/null | grep "Total image size" | awk '{print $4}')
+      echo "Firmware size: $APP_SIZE bytes"
+      if [ "$APP_SIZE" -gt 262144 ]; then
+        echo "ERROR: Firmware ($APP_SIZE bytes) exceeds factory partition (262144 bytes)"
+        exit 1
+      fi
+  artifacts:
+    paths:
+      - size-report.txt
+    expire_in: 1 month
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "dev"
+    - if: $CI_COMMIT_BRANCH == "main"
+
+# ------------------------------------------------------------------------------
+# Release Build (only on tags)
+# ------------------------------------------------------------------------------
+release:
+  stage: build
+  cache:
+    <<: *global_cache
+  script:
+    - idf.py set-target $IDF_TARGET
+    - idf.py build
+    - mkdir -p release
+    - cp build/ant-nexus-fwmgr.bin release/
+    - cp build/bootloader/bootloader.bin release/
+    - cp build/partition_table/partition-table.bin release/
+    # Create combined binary for factory flashing
+    - esptool.py --chip esp32s3 merge_bin -o release/factory-flash.bin \
+        --flash_mode dio --flash_size 8MB \
+        0x0 build/bootloader/bootloader.bin \
+        0x8000 build/partition_table/partition-table.bin \
+        0x10000 build/ant-nexus-fwmgr.bin
+    - idf.py size > release/size-report.txt
+  artifacts:
+    paths:
+      - release/
+    expire_in: 1 year
+  rules:
+    - if: $CI_COMMIT_TAG
+
+# ------------------------------------------------------------------------------
+# Docker Image Build (for custom CI image with pre-cached deps)
+# ------------------------------------------------------------------------------
+.docker-build:
+  stage: build
+  image: docker:24
+  services:
+    - docker:24-dind
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+  before_script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+  script:
+    - docker build
+        --cache-from $CI_REGISTRY_IMAGE:cache
+        --tag $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
+        --tag $CI_REGISTRY_IMAGE:latest
+        --build-arg BUILDKIT_INLINE_CACHE=1
+        .
+    - docker push $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
+    - docker push $CI_REGISTRY_IMAGE:latest
+    # Push cache layer
+    - docker tag $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA $CI_REGISTRY_IMAGE:cache
+    - docker push $CI_REGISTRY_IMAGE:cache
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: manual

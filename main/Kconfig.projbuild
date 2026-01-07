@@ -1,0 +1,74 @@
+menu "Firmware Manager Configuration"
+
+    menu "Version"
+        config FWMGR_VERSION_MAJOR
+            int "Major version"
+            default 0
+            range 0 255
+            help
+                Semantic version major number.
+                Increment for breaking changes.
+
+        config FWMGR_VERSION_MINOR
+            int "Minor version"
+            default 0
+            range 0 255
+            help
+                Semantic version minor number.
+                Increment for new features.
+
+        config FWMGR_VERSION_PATCH
+            int "Patch version"
+            default 1
+            range 0 255
+            help
+                Semantic version patch number.
+                Increment for bug fixes.
+
+        config FWMGR_DEVICE_TYPE
+            string "Device type identifier"
+            default "esp32s3"
+            help
+                Device type for firmware distribution.
+                Examples: esp32s3-xiao, esp32s3-worker-plus
+    endmenu
+
+    config FWMGR_WATCHDOG_TIMEOUT_SEC
+        int "Watchdog timeout during update (seconds)"
+        default 30
+        range 10 120
+        help
+            Maximum time allowed for each update operation before
+            the watchdog triggers. If an operation takes longer,
+            the system will reset and potentially rollback.
+
+    config FWMGR_MAX_ROLLBACK_COUNT
+        int "Max consecutive rollbacks before giving up"
+        default 3
+        range 1 10
+        help
+            After this many consecutive failed update attempts,
+            the firmware manager will clear the update flag and
+            stop retrying. This prevents infinite rollback loops.
+
+    config FWMGR_CHUNK_SIZE
+        int "Read/write chunk size (bytes)"
+        default 4096
+        range 1024 16384
+        help
+            Size of buffer for streaming firmware read/write operations.
+            Larger values are faster but use more RAM.
+            Must be aligned to flash sector size (typically 4096).
+
+    config FWMGR_DEV_MODE
+        bool "Development mode (halt instead of reboot)"
+        default n
+        help
+            When enabled, the firmware manager will halt instead of
+            rebooting when no update is pending or after completing
+            an update. This prevents boot loops during development
+            and allows easy reflashing via CLI.
+
+            DISABLE THIS FOR PRODUCTION BUILDS.
+
+endmenu

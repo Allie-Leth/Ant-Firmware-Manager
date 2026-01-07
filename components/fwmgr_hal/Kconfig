@@ -1,0 +1,38 @@
+menu "HAL Configuration"
+
+    choice HAL_PLATFORM
+        prompt "HAL Platform"
+        default HAL_PLATFORM_ESP32
+        help
+            Select the target HAL platform.
+            HAL abstracts hardware-specific APIs (NVS, partitions, OTA).
+            Application code uses FreeRTOS APIs directly.
+
+        config HAL_PLATFORM_ESP32
+            bool "ESP32 (Real Hardware)"
+            help
+                Use ESP-IDF HAL implementations for real ESP32 hardware.
+
+        config HAL_PLATFORM_MOCK
+            bool "Mock (Unit Testing)"
+            help
+                Use mock HAL implementations for host-based unit testing.
+    endchoice
+
+    config HAL_STATUS_LED_GPIO
+        int "Status LED GPIO pin"
+        default 21
+        depends on HAL_PLATFORM_ESP32
+        help
+            GPIO pin connected to status LED.
+            Set to -1 to disable status LED functionality.
+            Default 21 is the built-in LED on Seeed XIAO ESP32-S3.
+
+    config HAL_STAGING_PARTITION_LABEL
+        string "Staging partition label"
+        default "staging"
+        help
+            Label of the partition where staged firmware is stored.
+            Must match the partition table.
+
+endmenu

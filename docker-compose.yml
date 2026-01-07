@@ -1,0 +1,15 @@
+# ant-nexus-fwmgr Docker Compose
+# Uses official Espressif IDF image for reproducible builds
+
+services:
+  idf:
+    image: espressif/idf:v5.4.1
+    working_dir: /project
+    volumes:
+      - .:/project
+    environment:
+      - HOME=/tmp
+      # ESP-IDF ccache configuration
+      - CCACHE_DIR=/project/.ccache
+      - CCACHE_MAXSIZE=500M
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"

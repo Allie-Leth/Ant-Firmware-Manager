@@ -1,0 +1,42 @@
+# ant-nexus-fwmgr sdkconfig.defaults
+# Target: ESP32-S3 (Seeed XIAO, 8MB Flash)
+
+# Target selection
+CONFIG_IDF_TARGET="esp32s3"
+
+# HAL platform - ESP32 for production builds
+CONFIG_HAL_PLATFORM_ESP32=y
+
+# Flash configuration for Seeed XIAO ESP32-S3 (8MB)
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="8MB"
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+
+# Partition table - custom for fwmgr
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# OTA rollback support (critical for safe updates)
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+
+# Watchdog configuration
+CONFIG_ESP_TASK_WDT_EN=y
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=30
+
+# Logging - info level default, debug available
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y
+CONFIG_LOG_MAXIMUM_LEVEL_DEBUG=y
+
+# Optimization - optimize for size (minimal firmware)
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+
+# Disable features not needed for fwmgr (saves flash/RAM)
+CONFIG_BT_ENABLED=n
+CONFIG_ESP_WIFI_ENABLED=n
+
+# Enable SHA hardware acceleration for hash verification
+CONFIG_MBEDTLS_HARDWARE_SHA=y
+
+# Stack sizes - need headroom for crypto operations
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE=2048
